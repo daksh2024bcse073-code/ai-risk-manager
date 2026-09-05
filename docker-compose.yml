@@ -1,0 +1,73 @@
+# Runs the entire AI Risk Manager stack — database, backend API, and
+# frontend — with a single command:
+#
+#     docker compose up --build
+#
+# Then visit http://localhost:5173. The backend container automatically
+# waits for Postgres, applies migrations, and seeds sample data on
+# startup (see backend/docker-entrypoint.sh) — no manual alembic/seed/npm
+# steps needed.
+#
+# This replaces the "run 3 things in 3 terminals" local-development flow
+# for anyone who just wants to see the app working. Local development
+# without Docker (faster iteration, hot reload) is still documented in
+# the README's "Run it" section.
+
+version: "3.9"
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: risk_user
+      POSTGRES_PASSWORD: risk_password
+      POSTGRES_DB: ai_risk_manager
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U risk_user -d ai_risk_manager"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      APP_ENV: docker
+      DATABASE_URL: postgresql+psycopg2://risk_user:risk_password@db:5432/ai_risk_manager
+      CORS_ORIGINS: '["http://localhost:5173","http://127.0.0.1:5173"]'
+    ports:
+      - "8000:8000"
+    volumes:
+      # So `docker compose run --rm backend python scripts/generate_dataset.py`
+      # (and build_features.py / run_rule_engine.py / train_models.py)
+      # write CSVs and trained models you can actually see on the host
+      # afterwards, not just inside the container.
+      - ./data:/app/data
+      - ./ml/models:/app/ml/models
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # The browser (running on the host) talks to the backend via its
+        # published host port, not the internal Docker network — so this
+        # stays "localhost", matching the port mapping above.
+        VITE_API_BASE_URL: http://localhost:8000
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+volumes:
+  db_data:

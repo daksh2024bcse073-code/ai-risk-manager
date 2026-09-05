@@ -1,0 +1,24 @@
+# Applies to the repo-root build context used by backend/Dockerfile
+# (see docker-compose.yml — backend's build context is `.`, not
+# `./backend`, because the image also needs ml/ and scripts/).
+
+.git
+.github
+
+frontend/node_modules
+frontend/dist
+frontend/.vite
+
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+
+data/raw
+data/processed
+
+**/.env
+**/.env.local
+**/.env.*.local
+
+*.log
+.DS_Store

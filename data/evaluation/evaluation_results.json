@@ -1,0 +1,76 @@
+{
+  "evaluation_protocol": {
+    "split_strategy": "chronological time-aware split",
+    "threshold_selection_dataset": "validation",
+    "formal_evaluation_dataset": "held-out test",
+    "models": [
+      "rule_engine",
+      "logistic_regression",
+      "xgboost"
+    ]
+  },
+  "threshold_selection": {
+    "rule_engine": {
+      "threshold": 0.6,
+      "validation_f1": 0.33275,
+      "selection_metric": "f1",
+      "selection_dataset": "validation"
+    },
+    "logistic_regression": {
+      "threshold": 0.95,
+      "validation_f1": 0.306991,
+      "selection_metric": "f1",
+      "selection_dataset": "validation"
+    },
+    "xgboost": {
+      "threshold": 0.91,
+      "validation_f1": 0.341463,
+      "selection_metric": "f1",
+      "selection_dataset": "validation"
+    }
+  },
+  "test_metrics": {
+    "rule_engine": {
+      "threshold": 0.6,
+      "precision": 0.181053,
+      "recall": 0.38565,
+      "f1": 0.246418,
+      "roc_auc": 0.774184,
+      "pr_auc": 0.164945,
+      "accuracy": 0.963002,
+      "false_positive_rate": 0.027798,
+      "true_positives": 86,
+      "false_positives": 389,
+      "false_negatives": 137,
+      "true_negatives": 13605
+    },
+    "logistic_regression": {
+      "threshold": 0.95,
+      "precision": 0.197802,
+      "recall": 0.403587,
+      "f1": 0.265487,
+      "roc_auc": 0.763356,
+      "pr_auc": 0.230256,
+      "accuracy": 0.964972,
+      "false_positive_rate": 0.026083,
+      "true_positives": 90,
+      "false_positives": 365,
+      "false_negatives": 133,
+      "true_negatives": 13629
+    },
+    "xgboost": {
+      "threshold": 0.91,
+      "precision": 0.226891,
+      "recall": 0.363229,
+      "f1": 0.27931,
+      "roc_auc": 0.778354,
+      "pr_auc": 0.209354,
+      "accuracy": 0.970599,
+      "false_positive_rate": 0.019723,
+      "true_positives": 81,
+      "false_positives": 276,
+      "false_negatives": 142,
+      "true_negatives": 13718
+    }
+  }
+}

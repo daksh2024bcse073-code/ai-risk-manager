@@ -1,0 +1,12 @@
+# --- Phase 3: synthetic data generation ---
+pandas==2.2.3
+numpy==2.1.1
+
+# --- Phase 6: ML training ---
+scikit-learn==1.5.2
+xgboost==2.1.1
+joblib==1.5.3
+
+# --- Added in later phases (kept here as a preview, not yet used) ---
+# shap==0.46.0
+# matplotlib==3.9.2

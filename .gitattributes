@@ -1,0 +1,5 @@
+# Keep line endings correct regardless of the cloning platform's git
+# config — .bat files need CRLF for maximum cmd.exe compatibility, .sh
+# files need LF (a CRLF shebang line breaks bash with a cryptic error).
+*.sh text eol=lf
+*.bat text eol=crlf

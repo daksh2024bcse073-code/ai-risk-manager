@@ -1,0 +1,4 @@
+model,threshold,precision,recall,f1,roc_auc,pr_auc,accuracy,false_positive_rate,true_positives,false_positives,false_negatives,true_negatives
+Rule Engine,0.6,0.181053,0.38565,0.246418,0.774184,0.164945,0.963002,0.027798,86,389,137,13605
+Logistic Regression,0.95,0.197802,0.403587,0.265487,0.763356,0.230256,0.964972,0.026083,90,365,133,13629
+XGBoost,0.91,0.226891,0.363229,0.27931,0.778354,0.209354,0.970599,0.019723,81,276,142,13718
