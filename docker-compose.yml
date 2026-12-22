@@ -13,7 +13,6 @@
 # without Docker (faster iteration, hot reload) is still documented in
 # the README's "Run it" section.
 
-version: "3.9"
 
 services:
   db:
@@ -24,7 +23,7 @@ services:
       POSTGRES_PASSWORD: risk_password
       POSTGRES_DB: ai_risk_manager
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
     healthcheck:
@@ -43,7 +42,7 @@ services:
       DATABASE_URL: postgresql+psycopg2://risk_user:risk_password@db:5432/ai_risk_manager
       CORS_ORIGINS: '["http://localhost:5173","http://127.0.0.1:5173"]'
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       # So `docker compose run --rm backend python scripts/generate_dataset.py`
       # (and build_features.py / run_rule_engine.py / train_models.py)
@@ -62,10 +61,10 @@ services:
         # The browser (running on the host) talks to the backend via its
         # published host port, not the internal Docker network — so this
         # stays "localhost", matching the port mapping above.
-        VITE_API_BASE_URL: http://localhost:8000
+        VITE_API_BASE_URL: http://127.0.0.1:8000
     restart: unless-stopped
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:5173"
     depends_on:
       - backend
 

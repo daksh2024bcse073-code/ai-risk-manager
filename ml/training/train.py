@@ -3,6 +3,7 @@
 `train_all()` does exactly what Phase 6 requires and nothing more:
 - time-aware split
 - fit Logistic Regression and XGBoost on the TRAINING split only
+- fit sigmoid calibration to held-out validation scores for each model
 - report a quick sanity signal (validation ROC-AUC) — validation data is
   fair game during development, only the test set is off-limits
 - persist both models with versioned filenames + metadata
@@ -24,6 +25,7 @@ from ml.training.models import (
     build_xgboost_pipeline,
     compute_scale_pos_weight,
 )
+from ml.inference.calibration import fit_calibration
 from ml.training.persistence import save_model
 from ml.training.splitting import time_aware_split
 
@@ -59,6 +61,7 @@ def train_all(features_df, repo_root: Path, config: TrainingConfig | None = None
             "feature_columns": list(X_train.columns),
             "train_rows": len(X_train),
             "val_rows": len(X_val),
+            "calibration": fit_calibration(lr_pipeline.predict_proba(X_val)[:, 1], y_val),
             "quick_val_roc_auc_NOT_formal_evaluation": round(float(lr_val_auc), 4),
         },
         repo_root=repo_root,
@@ -80,6 +83,7 @@ def train_all(features_df, repo_root: Path, config: TrainingConfig | None = None
             "train_rows": len(X_train),
             "val_rows": len(X_val),
             "scale_pos_weight": round(scale_pos_weight, 2),
+            "calibration": fit_calibration(xgb_pipeline.predict_proba(X_val)[:, 1], y_val),
             "quick_val_roc_auc_NOT_formal_evaluation": round(float(xgb_val_auc), 4),
         },
         repo_root=repo_root,

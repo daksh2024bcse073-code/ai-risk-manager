@@ -4,7 +4,6 @@ import {
   BrainCircuit,
   LayoutDashboard,
   ShieldCheck,
-  Settings,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -19,13 +18,10 @@ const menuItems = [
   { name: "Analytics", icon: BarChart3 },
 ];
 
-export default function Sidebar({
-  activeTab,
-  setActiveTab,
-}: SidebarProps) {
+export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
   return (
-    <aside className="flex w-72 flex-col border-r border-white/10 bg-[#080d19] px-5 py-6">
-      <div className="mb-12 flex items-center gap-3 px-2">
+    <aside className="flex lg:w-64 flex-col border-r border-white/10 bg-[#080d19] px-5 py-6">
+      <div className="mb-5 flex items-center gap-3 px-2">
         <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 shadow-lg shadow-cyan-500/20">
           <ShieldCheck size={24} className="text-white" />
         </div>
@@ -34,13 +30,11 @@ export default function Sidebar({
           <h1 className="font-semibold tracking-tight text-white">
             AI Risk Manager
           </h1>
-          <p className="text-xs text-slate-500">
-            Fraud Intelligence Platform
-          </p>
+          <p className="text-xs text-slate-500">Fraud Intelligence Platform</p>
         </div>
       </div>
 
-      <nav className="space-y-2">
+      <nav className="grid grid-cols-2 gap-2 lg:grid-cols-1">
         {menuItems.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.name;
@@ -61,24 +55,6 @@ export default function Sidebar({
           );
         })}
       </nav>
-
-      <div className="mt-auto rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900 to-slate-950 p-4">
-        <div className="mb-2 flex items-center gap-2">
-          <div className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-          <span className="text-xs font-medium text-emerald-400">
-            System Operational
-          </span>
-        </div>
-
-        <p className="text-xs leading-relaxed text-slate-500">
-          AI-powered transaction monitoring and fraud detection.
-        </p>
-
-        <button className="mt-4 flex items-center gap-2 text-xs text-slate-400 transition hover:text-white">
-          <Settings size={15} />
-          Platform Settings
-        </button>
-      </div>
     </aside>
   );
 }

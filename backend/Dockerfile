@@ -10,6 +10,7 @@
 FROM python:3.12-slim
 
 WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
 
 # Install dependencies first (better layer caching on rebuilds).
 COPY backend/requirements.txt backend/requirements.txt
@@ -21,12 +22,13 @@ RUN pip install --no-cache-dir \
 # Copy source, preserving the repo's relative layout — scripts/*.py
 # locate the repo root via `Path(__file__).resolve().parents[1]`, which
 # only works if this layout is preserved.
+COPY api api
 COPY backend backend
 COPY ml ml
 COPY scripts scripts
 
 WORKDIR /app/backend
-ENV PYTHONPATH=/app/backend
+ENV PYTHONPATH=/app/backend:/app
 ENV PYTHONUNBUFFERED=1
 
 EXPOSE 8000

@@ -1,7 +1,6 @@
 @echo off
 REM One-command startup for the whole project on Windows: Postgres +
-REM backend API + frontend, then the full ML pipeline (synthetic
-REM dataset -> features -> rule engine -> trained models).
+REM backend API and frontend with the bundled models.
 REM
 REM Usage (from cmd.exe or PowerShell, in this folder):
 REM   run.bat
@@ -34,7 +33,7 @@ echo Waiting for the backend to become healthy...
 set attempts=0
 
 :waitloop
-curl -sf http://localhost:8000/health >nul 2>&1
+curl -sf http://localhost:8000/model-info >nul 2>&1
 if not errorlevel 1 goto ready
 
 set /a attempts+=1
@@ -51,8 +50,6 @@ goto waitloop
 echo Backend is up.
 
 echo.
-echo Running the full ML pipeline (dataset -^> features -^> rule engine -^> model training)...
-docker compose run --rm backend python scripts/run_all_ml.py
 
 echo.
 echo ==========================================================
@@ -61,8 +58,6 @@ echo.
 echo    Frontend:          http://localhost:5173
 echo    Backend API docs:  http://localhost:8000/docs
 echo.
-echo  ML pipeline outputs are on your machine in .\data and .\ml\models
-echo  (generated inside the container, mounted out to the host).
 echo.
 echo  Useful commands:
 echo    docker compose logs -f          (follow logs)

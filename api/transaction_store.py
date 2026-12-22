@@ -1,12 +1,14 @@
 from datetime import datetime, timezone
+from itertools import count
 from typing import Any
 
 
+_ids = count(1)
 transactions: list[dict[str, Any]] = []
 
 
 def save_transaction(
-    transaction_reference: str,
+    transaction_reference: str | None,
     amount: float,
     fraud_probability: float,
     risk_level: str,
@@ -15,7 +17,7 @@ def save_transaction(
     """Save a scored transaction in memory."""
 
     transaction = {
-        "id": len(transactions) + 1,
+        "id": next(_ids),
         "transaction_reference": transaction_reference,
         "amount": amount,
         "fraud_probability": fraud_probability,

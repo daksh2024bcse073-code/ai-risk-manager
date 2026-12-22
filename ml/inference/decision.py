@@ -36,7 +36,9 @@ class DecisionEngine:
         self.config = config or InferenceConfig()
 
         # Primary model threshold selected during Phase 7 evaluation.
-        self.block_threshold = self.config.xgboost_threshold
+        self.block_threshold = (self.config.logistic_regression_threshold
+                                if self.config.primary_model == "logistic_regression"
+                                else self.config.xgboost_threshold)
 
         # Transactions above this level but below the block threshold
         # are sent for manual review.
@@ -50,7 +52,7 @@ class DecisionEngine:
 
         probability = float(fraud_probability)
 
-        if probability < 0.0 or probability > 1.0:
+        if not 0.0 <= probability <= 1.0:
             raise ValueError(
                 "Fraud probability must be between 0 and 1."
             )
@@ -63,7 +65,7 @@ class DecisionEngine:
                 fraud_probability=probability,
                 threshold_used=self.block_threshold,
                 reason=(
-                    "Fraud probability exceeds the production "
+                    "Risk score meets or exceeds the production "
                     "block threshold."
                 ),
             )
@@ -76,7 +78,7 @@ class DecisionEngine:
                 fraud_probability=probability,
                 threshold_used=self.review_threshold,
                 reason=(
-                    "Fraud probability exceeds the manual review "
+                    "Risk score meets or exceeds the manual review "
                     "threshold."
                 ),
             )
@@ -88,7 +90,7 @@ class DecisionEngine:
             fraud_probability=probability,
             threshold_used=self.review_threshold,
             reason=(
-                "Fraud probability is below the manual review "
+                "Risk score is below the manual review "
                 "threshold."
             ),
         )

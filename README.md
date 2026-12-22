@@ -1,23 +1,48 @@
 # AI Risk Manager
 
-**Stop merchants from losing money to fraud, abuse, returns and chargebacks.**
+A local fraud-screening demo built with React, FastAPI, PostgreSQL and XGBoost.
+Use synthetic, successful INR payments. The recommendations simulate a merchant
+workflow and never authorize or decline real payments.
 
-A production-style fraud & chargeback risk detection platform, built as a
-portfolio project inspired by Razorpay's merchant-risk and payments
-ecosystem. It combines a machine-learning risk engine with a merchant-facing
-dashboard: transactions are scored 0–100, classified into risk tiers,
-explained in plain language, and paired with a recommended action.
+**Start with Docker Desktop.** Run `run.bat` on Windows or `./run.sh` on Linux
+or macOS, then visit [the dashboard](http://127.0.0.1:5173).
+Open [API docs](http://127.0.0.1:8000/docs) to test individual endpoints.
+The app uses the bundled v2 models without retraining at startup.
 
-> **Status: Phase 6 of 14 — ML Training Pipeline.** Project scaffolding,
-> PostgreSQL-backed models/CRUD APIs, the synthetic dataset generator,
-> the leakage-free feature pipeline, the rule-based risk engine
-> ("Baseline 1"), and a time-aware ML training pipeline (Logistic
-> Regression "Baseline 2" + XGBoost final model) are implemented.
-> Everything below the [Current Status](#current-status) section
-> describes the target end state of the full project and will be built
-> out phase by phase.
+## How to read the prediction
 
----
+- Both forms submit the same editable inputs. Use UTC hours and Monday as day 0.
+  Counts exclude the current transaction. Set prior transactions to zero for a
+  new customer. The API derives the amount ratio, first-payment and time flags.
+- `POST /score`, `POST /score/batch` and `scripts/run_inference.py` share one policy.
+  The weighted XGBoost score triggers REVIEW at 0.60 and BLOCK at 0.91.
+  The response fields `risk_score` and `threshold_used` are on this scale.
+- `fraud_probability` estimates frequency using sigmoid calibration fitted
+  to the validation split. A risk score of 0.91 corresponds to an estimated
+  probability of about 18.75%. The policy reflects a demo trade-off.
+- Analytics covers the last 100 scored payments in the current API process.
+  Restarting clears this list. Database CRUD and seeded assessments are separate.
+  There is no login. Keep the demo local and avoid sensitive data.
+
+## Validation on synthetic data
+
+The earliest 70% of successful transactions train the models. The next 15%
+fit calibration. The final 15% measure performance. Run
+`python scripts/check_calibration.py` from the repository root after installing
+the backend and ML requirements to check all 14,217 test rows for API parity.
+
+| v2 policy outcome | Legitimate | Fraud |
+| --- | ---: | ---: |
+| Approve | 13,143 | 89 |
+| Review | 609 | 59 |
+| Block | 242 | 75 |
+
+The mean calibrated estimate was 1.82% against 1.57% observed.
+Calibration reduced Brier loss from 0.12054 to 0.01378. ROC AUC remained
+0.7733 and average precision remained 0.2271. The policy flagged 134 of
+223 fraud cases and 851 legitimate payments. Real-world performance is unknown.
+
+The following design notes include planned features and earlier milestones.
 
 ## 1. Problem
 
@@ -67,7 +92,7 @@ ai-risk-manager/
 ├── scripts/     One-off / operational scripts (data generation, seeding)
 ├── tests/       Cross-cutting backend / ML / end-to-end tests
 ├── docs/        Architecture notes, screenshots, presentation materials
-├── run.sh       One-script entrypoint (macOS/Linux): builds/starts everything + runs the ML pipeline
+├── run.sh       One-script entrypoint (macOS/Linux): starts the demo with bundled models
 ├── stop.sh      Stops everything started by run.sh
 ├── run.bat      Same as run.sh, for plain Windows cmd.exe/PowerShell
 ├── stop.bat     Same as stop.sh, for plain Windows cmd.exe/PowerShell
@@ -188,11 +213,7 @@ Phase 13) is complete.
 
 ## Current Status
 
-**Everything below is runnable with one script.** `./run.sh` builds and
-starts Postgres, the backend API, and the frontend, then runs the entire
-ML pipeline (dataset generation → features → rule engine → model
-training) — the whole project end to end, nothing else to run. See
-[Run it](#run-it) below.
+See [Run it](#run-it) for setup. The following milestones document earlier development.
 
 ### What's implemented
 
@@ -325,14 +346,9 @@ training) — the whole project end to end, nothing else to run. See
   confirms identical predictions, and a test that model metadata never
   contains a metric that wasn't explicitly computed and passed in.
 
-### What's *not* implemented yet
-
-Formal held-out evaluation (precision/recall/F1/ROC-AUC/PR-AUC/confusion
-matrix/threshold selection and the full model comparison table), the
-production risk-scoring API with explainability, fraud-ring detection
-*logic* (Phase 3 only plants the ground truth for it), the dashboard UI,
-and authentication — all of Phases 7–14. Sections above Phase 6 in this
-README describe the target design, not what's running today.
+The current demo also includes the scoring API, model metadata, live
+dashboard and the held-out check above. Authentication and live payment
+processing remain outside the demo.
 
 ### Run it
 
@@ -340,9 +356,7 @@ README describe the target design, not what's running today.
 
 Requires Docker installed and running. This single script builds and
 starts Postgres, the backend API, and the frontend, applies migrations,
-seeds sample data, waits for the backend to be healthy, then runs the
-entire ML pipeline (synthetic dataset → features → rule engine → trained
-models) — the whole project, end to end, with nothing else to run.
+seeds sample data and checks that model metadata is available.
 
 macOS / Linux (or Windows with Git Bash / WSL):
 ```bash
@@ -354,10 +368,7 @@ Windows (plain `cmd.exe` or PowerShell — no Git Bash/WSL needed):
 run.bat
 ```
 
-Then visit **`http://localhost:5173`** — it should show "Backend
-connectivity: online". API docs at `http://localhost:8000/docs`.
-Generated datasets land in `data/`, trained models in `ml/models/` — both
-visible directly on your machine, not just inside the container.
+Visit [the dashboard](http://127.0.0.1:5173) or [API docs](http://127.0.0.1:8000/docs).
 
 ```bash
 ./stop.sh              # macOS/Linux: stop everything (keeps the database volume)
@@ -368,21 +379,10 @@ stop.bat                REM Windows: stop everything (keeps the database volume)
 stop.bat --wipe         REM Windows: stop everything and also delete the database volume
 ```
 
-`run.sh` / `run.bat` are safe to re-run any time — they just bring the
-stack back up (or leave it running if already up) and re-run the ML
-pipeline.
-
-<details>
-<summary>What the script does under the hood (for reference / troubleshooting)</summary>
-
-```bash
-docker compose up -d --build                          # start db + backend + frontend
-# wait for http://localhost:8000/health to respond
-docker compose run --rm backend python scripts/run_all_ml.py   # dataset -> features -> rule engine -> training
-```
-
-You can run these directly yourself if you'd rather not use the script.
-</details>
+For a manual rebuild use `docker compose up -d --build`. Optional training with
+`docker compose run --rm backend python scripts/run_all_ml.py` regenerates data and
+writes new model versions. Review the new artifacts before changing the pinned
+versions in `ml/inference/config.py` and rebuilding the backend.
 
 **Option B — run each piece locally without Docker**
 
@@ -398,11 +398,11 @@ Useful for faster iteration (hot reload) or if Docker isn't available.
 *2. Backend*
 ```bash
 cd backend
-pip install -r requirements.txt --break-system-packages   # or use a venv
+python -m pip install -r requirements.txt -r ../ml/requirements.txt
 cp .env.example .env
 alembic upgrade head          # create tables
 python -m app.db.seed         # optional: seed sample data
-uvicorn app.main:app --reload --port 8000
+uvicorn combined:app --app-dir .. --reload --port 8000
 ```
 Visit `http://localhost:8000/health`, `http://localhost:8000/docs`, or
 try `http://localhost:8000/api/transactions`.

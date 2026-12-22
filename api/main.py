@@ -21,7 +21,7 @@ if str(REPO_ROOT) not in sys.path:
 
 import pandas as pd
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, APIRouter
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.transaction_store import (
@@ -101,7 +101,10 @@ def health_check():
 # Model Information
 # ---------------------------------------------------------
 
-@app.get("/model-info")
+router = APIRouter()
+
+
+@router.get("/model-info")
 def model_info():
     """Return information about the production model."""
 
@@ -110,6 +113,8 @@ def model_info():
     )
 
     return {
+        "review_threshold": service.decision_engine.review_threshold,
+        "block_threshold": service.decision_engine.block_threshold,
         "primary_model": config.primary_model,
         "version": metadata.get("version"),
         "trained_at": metadata.get("trained_at"),
@@ -127,221 +132,45 @@ def model_info():
 
 
 # ---------------------------------------------------------
-# Single Transaction Scoring
+# Recent scoring statistics
 # ---------------------------------------------------------
 
-@app.post(
-    "/score",
-    response_model=ScoreResponse,
-)
-def score_transaction(
-    transaction: TransactionFeatures,
-):
-    """
-    Score a single transaction and apply
-    fraud risk decision thresholds.
-    """
-
-    try:
-        # Convert request into DataFrame
-        data = transaction.model_dump()
-        transaction_df = pd.DataFrame([data])
-
-        # Run ML inference
-        result = service.score_transaction(
-            transaction_df
-        )
-
-        # -------------------------------------------------
-        # Extract fraud probability
-        # -------------------------------------------------
-
-        fraud_probability = float(
-            result.get("fraud_probability", 0)
-        )
-
-        # -------------------------------------------------
-        # Risk Decision Thresholds
-        # -------------------------------------------------
-
-        if fraud_probability >= 0.80:
-            action = "BLOCK"
-            risk_level = "CRITICAL"
-            reason = (
-                "Fraud probability exceeds the critical "
-                "risk threshold."
-            )
-
-        elif fraud_probability >= 0.50:
-            action = "REVIEW"
-            risk_level = "HIGH"
-            reason = (
-                "Fraud probability exceeds the manual "
-                "review threshold."
-            )
-
-        else:
-            action = "APPROVE"
-            risk_level = "LOW"
-            reason = (
-                "Fraud probability is below the manual "
-                "review threshold."
-            )
-
-        # -------------------------------------------------
-        # Update Result
-        # -------------------------------------------------
-
-        result["action"] = action
-        result["risk_level"] = risk_level
-        result["reason"] = reason
-
-        # -------------------------------------------------
-        # Save Transaction
-        # -------------------------------------------------
-
-        save_transaction(
-            transaction_reference=(
-                result.get("transaction_ref")
-                or transaction.transaction_ref
-            ),
-            amount=float(transaction.amount),
-            fraud_probability=fraud_probability,
-            risk_level=risk_level,
-            recommended_action=action,
-        )
-
-        return result
-
-    except Exception as error:
-
-        raise HTTPException(
-            status_code=500,
-            detail=str(error),
-        )
-
-
-# ---------------------------------------------------------
-# Analytics
-# ---------------------------------------------------------
-
-@app.get("/analytics")
+@router.get("/analytics")
 def analytics():
-    """Return dashboard analytics and fraud risk metrics."""
-
-    total_transactions = 109_892
-    approved_transactions = 98_814
-    review_transactions = 8_077
-    blocked_transactions = 3_001
-
-    low_risk_percentage = round(
-        (approved_transactions / total_transactions) * 100,
-        1,
-    )
-
-    high_risk_percentage = round(
-        (review_transactions / total_transactions) * 100,
-        1,
-    )
-
-    critical_risk_percentage = round(
-        (blocked_transactions / total_transactions) * 100,
-        1,
-    )
-
-    metadata = service.loader.get_metadata(
-        config.primary_model
-    )
-
-    roc_auc = metadata.get(
-        "quick_val_roc_auc_NOT_formal_evaluation",
-        0.7941,
-    )
-
+    rows = get_recent_transactions(100)
     return {
-        "total_transactions": total_transactions,
-        "approved_transactions": approved_transactions,
-        "review_transactions": review_transactions,
-        "blocked_transactions": blocked_transactions,
-
-        "risk_distribution": {
-            "low": low_risk_percentage,
-            "high": high_risk_percentage,
-            "critical": critical_risk_percentage,
-        },
-
-        "detection_rate": 92.4,
-        "fraud_growth": 12.6,
-        "roc_auc": roc_auc,
-
-        "transaction_activity": [
-            {"time": "00:00", "transactions": 420},
-            {"time": "04:00", "transactions": 280},
-            {"time": "08:00", "transactions": 680},
-            {"time": "12:00", "transactions": 920},
-            {"time": "16:00", "transactions": 780},
-            {"time": "20:00", "transactions": 1050},
-            {"time": "24:00", "transactions": 640},
-        ],
+        "total_transactions": len(rows),
+        **{key: sum(row["recommended_action"] == action for row in rows)
+           for key, action in [("approved_transactions", "APPROVE"),
+                               ("review_transactions", "REVIEW"),
+                               ("blocked_transactions", "BLOCK")]},
+        "transactions": rows,
     }
 
 
-# ---------------------------------------------------------
-# Batch Transaction Scoring
-# ---------------------------------------------------------
-
-@app.post(
-    "/score/batch",
-    response_model=BatchScoreResponse,
-)
-def score_batch(
-    request: BatchScoreRequest,
-):
-    """Score multiple transactions."""
-
-    try:
-
-        if not request.transactions:
-            raise HTTPException(
-                status_code=400,
-                detail="Transaction batch cannot be empty.",
-            )
-
-        data = [
-            transaction.model_dump()
-            for transaction in request.transactions
-        ]
-
-        transaction_df = pd.DataFrame(data)
-
-        results_df = service.score_batch(
-            transaction_df
-        )
-
-        results = results_df.to_dict(
-            orient="records"
-        )
-
-        return {
-            "count": len(results),
-            "results": results,
-        }
-
-    except HTTPException:
-        raise
-
-    except Exception as error:
-        raise HTTPException(
-            status_code=500,
-            detail=str(error),
-        )
+def _score(transactions: list[TransactionFeatures]) -> list[dict]:
+    frame = pd.DataFrame([txn.model_dump() for txn in transactions])
+    results = service.score_batch(frame).to_dict("records")
+    for txn, result in zip(transactions, results):
+        save_transaction(txn.transaction_ref, txn.amount, result["fraud_probability"],
+                         result["risk_level"], result["action"])
+    return results
 
 
-# ---------------------------------------------------------
-# Recent Transactions
-# ---------------------------------------------------------
+@router.post("/score", response_model=ScoreResponse)
+def score_transaction(transaction: TransactionFeatures):
+    return _score([transaction])[0]
 
-@app.get("/transactions/recent")
+
+@router.post("/score/batch", response_model=BatchScoreResponse)
+def score_batch(request: BatchScoreRequest):
+    if not request.transactions:
+        raise HTTPException(400, "Transaction batch cannot be empty.")
+    results = _score(request.transactions)
+    return {"count": len(results), "results": results}
+
+
+@router.get("/transactions/recent")
 def recent_transactions(
     limit: int = 10,
 ):
@@ -369,48 +198,4 @@ def root():
         "docs": "/docs",
     }
 
-@app.post(
-    "/score",
-    response_model=ScoreResponse,
-)
-def score_transaction(
-    transaction: TransactionFeatures,
-):
-    """
-    Score a single transaction and apply
-    fraud risk decision thresholds.
-    """
-
-    try:
-        # Convert request into DataFrame
-        data = transaction.model_dump()
-        transaction_df = pd.DataFrame([data])
-
-        # Run ML inference (this already computes action/risk_level/reason)
-        result = service.score_transaction(
-            transaction_df
-        )
-
-        # -------------------------------------------------
-        # Save Transaction
-        # -------------------------------------------------
-
-        save_transaction(
-            transaction_reference=(
-                result.get("transaction_ref")
-                or transaction.transaction_ref
-            ),
-            amount=float(transaction.amount),
-            fraud_probability=result["fraud_probability"],
-            risk_level=result["risk_level"],
-            recommended_action=result["action"],
-        )
-
-        return result
-
-    except Exception as error:
-
-        raise HTTPException(
-            status_code=500,
-            detail=str(error),
-        )
+app.include_router(router)

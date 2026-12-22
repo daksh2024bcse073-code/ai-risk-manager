@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # One-command startup for the whole project: Postgres + backend API +
-# frontend, then the full ML pipeline (synthetic dataset -> features ->
-# rule engine -> trained models).
+# frontend with the bundled models.
 #
 # Usage:
 #   ./run.sh
@@ -28,7 +27,7 @@ docker compose up -d --build
 echo ""
 echo "Waiting for the backend to become healthy..."
 attempts=0
-until curl -sf http://localhost:8000/health >/dev/null 2>&1; do
+until curl -sf http://localhost:8000/model-info >/dev/null 2>&1; do
   attempts=$((attempts + 1))
   if [ "$attempts" -ge 90 ]; then
     echo ""
@@ -41,8 +40,6 @@ done
 echo "Backend is up."
 
 echo ""
-echo "Running the full ML pipeline (dataset -> features -> rule engine -> model training)..."
-docker compose run --rm backend python scripts/run_all_ml.py
 
 cat <<'EOF'
 
@@ -52,8 +49,6 @@ cat <<'EOF'
    Frontend:          http://localhost:5173
    Backend API docs:  http://localhost:8000/docs
 
- ML pipeline outputs are on your machine in ./data and ./ml/models
- (generated inside the container, mounted out to the host).
 
  Useful commands:
    docker compose logs -f          # follow logs

@@ -4,7 +4,8 @@ numpy==2.1.1
 
 # --- Phase 6: ML training ---
 scikit-learn==1.5.2
-xgboost==2.1.1
+xgboost-cpu==2.1.1; sys_platform == 'linux' and platform_machine == 'x86_64'
+xgboost==2.1.1; sys_platform != 'linux' or platform_machine != 'x86_64'
 joblib==1.5.3
 
 # --- Added in later phases (kept here as a preview, not yet used) ---

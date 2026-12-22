@@ -60,6 +60,9 @@ class ModelLoader:
             )
 
         model = joblib.load(model_path)
+        if model_name == "xgboost":
+            # Avoid launching a full CPU thread pool per small web request.
+            model.named_steps["model"].set_params(n_jobs=2)
 
         with open(metadata_path, "r", encoding="utf-8") as file:
             metadata = json.load(file)

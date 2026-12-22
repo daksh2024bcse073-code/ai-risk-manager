@@ -42,7 +42,7 @@ class ColumnFillImputer:
         X = X.copy()
         for col, value in self.fill_values.items():
             if col in X.columns:
-                X[col] = X[col].fillna(value)
+                X[col] = X[col].astype(float).fillna(value)
         return X
 
     def get_params(self, deep=True):

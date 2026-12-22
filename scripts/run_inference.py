@@ -24,8 +24,7 @@ sys.path.insert(0, str(REPO_ROOT))
 import pandas as pd
 
 from ml.inference.config import InferenceConfig
-from ml.inference.scorer import ModelScorer
-from ml.inference.decision import DecisionEngine
+from ml.inference.service import InferenceService
 
 
 def parse_args() -> argparse.Namespace:
@@ -79,6 +78,8 @@ def main() -> None:
 
     features = pd.read_csv(args.features_path)
 
+    if "status" in features:
+        features = features[features.status == "success"]
     if args.limit is not None:
         features = features.head(args.limit)
 
@@ -91,51 +92,11 @@ def main() -> None:
 
     config = InferenceConfig()
 
-    scorer = ModelScorer()
-    decision_engine = DecisionEngine()
-
+    service = InferenceService(config)
     print(f"Primary model: {config.primary_model}")
+    print("Scoring successful transactions and applying policy...")
+    results = service.score_batch(features)
 
-    # ---------------------------------------------------------
-    # 4. Score transactions
-    # ---------------------------------------------------------
-    print("\n[3/5] Generating fraud probabilities...")
-
-    probabilities = scorer.score(
-        features,
-        model_name=config.primary_model,
-    )
-
-    # ---------------------------------------------------------
-    # 5. Generate decisions
-    # ---------------------------------------------------------
-    print("\n[4/5] Applying decision thresholds...")
-
-    results = pd.DataFrame()
-
-    if "transaction_ref" in features.columns:
-        results["transaction_ref"] = features["transaction_ref"]
-
-    results["model"] = config.primary_model
-    results["fraud_probability"] = probabilities
-
-    decisions = [
-        decision_engine.decide(probability)
-        for probability in probabilities
-    ]
-
-    results["action"] = [decision.action for decision in decisions]
-    results["risk_level"] = [
-        decision.risk_level for decision in decisions
-    ]
-    results["threshold_used"] = [
-        decision.threshold_used for decision in decisions
-    ]
-    results["reason"] = [
-        decision.reason for decision in decisions
-    ]
-
-    # ---------------------------------------------------------
     # 6. Save results
     # ---------------------------------------------------------
     print("\n[5/5] Saving inference results...")

@@ -7,6 +7,7 @@
 # This is what lets `docker compose up` replace the manual
 # "alembic upgrade / seed / uvicorn" steps from local development.
 set -e
+if [ "$#" -gt 0 ]; then cd /app; exec "$@"; fi
 
 echo "Waiting for the database..."
 python <<'PY'
@@ -39,7 +40,7 @@ echo "Applying database migrations..."
 alembic upgrade head
 
 echo "Seeding sample data (skipped automatically if data already exists)..."
-python -m app.db.seed || true
+python -m app.db.seed
 
 echo "Starting API server..."
-exec uvicorn app.main:app --host 0.0.0.0 --port 8000
+exec uvicorn combined:app --host 0.0.0.0 --port 8000

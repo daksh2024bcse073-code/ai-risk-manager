@@ -14,8 +14,8 @@ class InferenceConfig:
     evaluation_dir: Path | None = None
 
     # Model versions selected for production inference
-    logistic_regression_version: int = 1
-    xgboost_version: int = 1
+    logistic_regression_version: int = 2
+    xgboost_version: int = 2
 
     # Thresholds selected during Phase 7 using validation data
     rule_engine_threshold: float = 0.60

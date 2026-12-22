@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import pandas as pd
 
+from ml.inference.calibration import calibrate
 from ml.inference.config import InferenceConfig
 from ml.inference.decision import DecisionEngine
 from ml.inference.model_loader import ModelLoader
@@ -71,98 +72,22 @@ class InferenceService:
                 "score_transaction expects exactly one transaction."
             )
 
-        # Use the configured primary production model.
-        model_name = self.config.primary_model
+        return self.score_batch(transaction_features).to_dict("records")[0]
 
-        # Generate fraud probability.
-        probability_series = self.scorer.score(
-            transaction_features,
-            model_name,
-        )
-
-        probability = float(probability_series.iloc[0])
-
-        # Convert probability into business decision.
-        decision = self.decision_engine.decide(probability)
-
-        # Get transaction ID if available.
-        transaction_ref = None
-
-        if "transaction_ref" in transaction_features.columns:
-            transaction_ref = transaction_features[
-                "transaction_ref"
-            ].iloc[0]
-
-        return {
-            "transaction_ref": transaction_ref,
-            "model": model_name,
-            "fraud_probability": round(probability, 6),
-            "action": decision.action,
-            "risk_level": decision.risk_level,
-            "threshold_used": decision.threshold_used,
-            "reason": decision.reason,
-        }
-
-    def score_batch(
-        self,
-        transaction_features: pd.DataFrame,
-    ) -> pd.DataFrame:
-        """Score multiple transactions.
-
-        Parameters
-        ----------
-        transaction_features:
-            DataFrame containing multiple transactions.
-
-        Returns
-        -------
-        pd.DataFrame
-            Original transaction references plus fraud probability and
-            business decision.
-        """
-
-        model_name = self.config.primary_model
-
-        probabilities = self.scorer.score(
-            transaction_features,
-            model_name,
-        )
-
-        results = pd.DataFrame()
-
-        # Preserve transaction reference if available.
-        if "transaction_ref" in transaction_features.columns:
-            results["transaction_ref"] = transaction_features[
-                "transaction_ref"
-            ].values
-
-        results["model"] = model_name
-        results["fraud_probability"] = probabilities.values
-
-        # Apply the decision engine to every probability.
-        decisions = [
-            self.decision_engine.decide(probability)
-            for probability in probabilities
-        ]
-
-        results["action"] = [
-            decision.action
-            for decision in decisions
-        ]
-
-        results["risk_level"] = [
-            decision.risk_level
-            for decision in decisions
-        ]
-
-        results["threshold_used"] = [
-            decision.threshold_used
-            for decision in decisions
-        ]
-
-        results["reason"] = [
-            decision.reason
-            for decision in decisions
-        ]
-
-        return results
+    def score_batch(self, transaction_features: pd.DataFrame) -> pd.DataFrame:
+        """Keep the decision policy on its original class-weighted score scale."""
+        name = self.config.primary_model
+        scores = self.scorer.score(transaction_features, name)
+        params = self.loader.get_metadata(name)["calibration"]
+        decisions = [self.decision_engine.decide(score) for score in scores]
+        refs = transaction_features.get("transaction_ref", [None] * len(scores))
+        return pd.DataFrame({
+            "transaction_ref": [None if pd.isna(ref) else ref for ref in refs],
+            "model": name,
+            "risk_score": scores.to_numpy(dtype=float),
+            "fraud_probability": calibrate(scores, params),
+            "action": [d.action for d in decisions],
+            "risk_level": [d.risk_level for d in decisions],
+            "threshold_used": [d.threshold_used for d in decisions],
+            "reason": [d.reason for d in decisions],
+        })
