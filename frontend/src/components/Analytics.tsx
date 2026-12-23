@@ -27,15 +27,23 @@ export default function Analytics() {
       window.removeEventListener("risk-scored", refresh);
     };
   }, []);
-  if (error)
+  if (error && !data)
     return (
-      <p role="alert">Unable to load recent checks. Retrying automatically.</p>
+      <section className="panel">
+        <h3>Recent checks</h3>
+        <p role="alert">History is unavailable. Retrying every 15 seconds.</p>
+      </section>
     );
   if (!data) return <p>Loading recent checks…</p>;
   return (
-    <section className="rounded-3xl border border-white/10 bg-[#0c1322] p-6">
+    <section className="panel">
       <h2 className="text-xl font-semibold">Recent checks</h2>
-      <p className="mt-2 text-sm text-slate-400">
+      {error && (
+        <p role="alert">
+          Showing the last available results. Retrying automatically.
+        </p>
+      )}
+      <p className="mt-2 text-sm text-slate-600">
         Last 100 scores on this server. History clears on restart.
       </p>
       <div className="my-6 grid grid-cols-2 gap-4 md:grid-cols-4">
@@ -47,13 +55,26 @@ export default function Analytics() {
         }).map(([label, n]) => (
           <div
             key={label}
-            className="rounded-xl bg-white/5 p-4 text-sm text-slate-400"
+            className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600"
           >
             {label}
-            <p className="mt-2 text-2xl text-white">{n}</p>
-            <div className="mt-2 h-1 rounded bg-slate-700">
+            {error && (
+              <p role="alert">
+                Showing the last available results. Retrying automatically.
+              </p>
+            )}
+            <p className="mt-2 text-2xl text-slate-900">{n}</p>
+            <div className="mt-2 h-1 rounded bg-slate-200">
               <div
-                className="h-full rounded bg-cyan-300"
+                className={
+                  "h-full rounded " +
+                  {
+                    Approved: "bg-emerald-500",
+                    Review: "bg-amber-500",
+                    Blocked: "bg-rose-500",
+                    Total: "bg-indigo-500",
+                  }[label]
+                }
                 style={{
                   width: (100 * n) / (data.total_transactions || 1) + "%",
                 }}
@@ -67,7 +88,7 @@ export default function Analytics() {
       ) : (
         <div className="overflow-auto">
           <table className="w-full whitespace-nowrap text-left text-sm">
-            <thead className="text-slate-400">
+            <thead className="text-slate-600">
               <tr>
                 {[
                   "Local time",
@@ -84,7 +105,7 @@ export default function Analytics() {
             </thead>
             <tbody>
               {data.transactions.map((row) => (
-                <tr className="border-t border-white/10" key={row.id}>
+                <tr className="border-t border-slate-200" key={row.id}>
                   <td className="py-3 pr-5">
                     {new Date(row.created_at).toLocaleString()}
                   </td>
@@ -97,7 +118,9 @@ export default function Analytics() {
                   <td className="pr-5">
                     {(100 * row.fraud_probability).toFixed(2)}%
                   </td>
-                  <td>{row.recommended_action}</td>
+                  <td className={row.recommended_action}>
+                    {row.recommended_action}
+                  </td>
                 </tr>
               ))}
             </tbody>

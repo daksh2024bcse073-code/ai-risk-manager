@@ -1,3 +1,14 @@
+import {
+  ArrowRight,
+  ChevronDown,
+  ScanLine,
+  SlidersHorizontal,
+  CreditCard,
+  CircleCheck,
+  TriangleAlert,
+  RotateCcw,
+  Activity,
+} from "lucide-react";
 import { useState } from "react";
 import {
   scoreTransaction,
@@ -70,11 +81,6 @@ const flags: [Key, string][] = [
   ["is_new_ip_for_customer", "New IP"],
   ["country_mismatch_prior", "Country changed"],
 ];
-const control =
-  "mt-2 w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2.5 text-sm text-white focus:outline-cyan-400";
-const button =
-  "rounded-xl border border-white/15 px-4 py-2 text-sm hover:border-cyan-400";
-
 export default function RiskAnalysis() {
   const [values, setValues] = useState<TransactionInput>(routine);
   const [result, setResult] = useState<ScoreResponse>();
@@ -90,6 +96,7 @@ export default function RiskAnalysis() {
     const next = { ...values, [key]: value };
     if (key === "customer_txn_count_prior" && value === 0) {
       Object.assign(next, {
+        customer_avg_amount_prior: routine.customer_avg_amount_prior,
         velocity_count_1h: 0,
         velocity_count_10min: 0,
         failed_attempts_10min: 0,
@@ -118,134 +125,208 @@ export default function RiskAnalysis() {
       window.dispatchEvent(new Event("risk-scored"));
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Unable to reach the scoring API",
+        err instanceof TypeError
+          ? "Cannot reach the scoring API. Check the connection and try again."
+          : err instanceof Error
+            ? err.message
+            : "Unable to reach the scoring API",
       );
     } finally {
+      if (window.matchMedia("(max-width: 850px)").matches)
+        requestAnimationFrame(() =>
+          document
+            .getElementById("assessment")
+            ?.scrollIntoView({ block: "center" }),
+        );
+
       setBusy(false);
     }
   }
+  function numeric([
+    key,
+    label,
+    min = 0,
+    max,
+    step = "1",
+  ]: (typeof fields)[number]) {
+    const inactive =
+      first && /^(customer_avg|velocity|failed|prior_)/.test(key);
+    return (
+      <label key={key}>
+        {label}
+        <input
+          required
+          type="number"
+          min={min}
+          max={max}
+          step={step}
+          disabled={inactive}
+
+          value={inactive ? "" : values[key]}
+          onChange={(e) =>
+            update(key, e.target.value === "" ? "" : Number(e.target.value))
+          }
+        />
+      </label>
+    );
+  }
+  const probability = result && result.fraud_probability * 100;
   return (
-    <form
-      onSubmit={submit}
-      className="rounded-3xl border border-white/10 bg-[#0c1322] p-5 md:p-7"
-    >
-      <fieldset disabled={busy} className="min-w-0">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h2 className="text-xl font-semibold">Check a transaction</h2>
-          <div className="flex flex-wrap gap-2">
+    <div className="workspace">
+      <form
+        className="panel"
+        onSubmit={submit}
+        onInvalid={(e) => {
+          const group = (e.target as HTMLElement).closest("details");
+          if (group) group.open = true;
+        }}
+      >
+        <fieldset disabled={busy} className="min-w-0">
+          <div className="row">
+            <h3>
+              <CreditCard />
+              Transaction details
+            </h3>
             <button
               type="button"
-              className={button}
+              className="reset"
               onClick={() => change(routine)}
             >
-              Routine example
-            </button>
-            <button
-              type="button"
-              className={button}
-              onClick={() => change(suspicious)}
-            >
-              Suspicious example
+              <RotateCcw size={14} />
+              Reset
             </button>
           </div>
-        </div>
-        <p className="my-4 text-sm text-slate-400">
-          Edit the example values. Counts exclude the current transaction.
-        </p>
-        <div className="grid gap-4 text-xs text-slate-300 sm:grid-cols-2 xl:grid-cols-4">
-          {fields.map(([key, label, min = 0, max, step = "1"]) => {
-            const inactive =
-              first && /^(customer_avg|velocity|failed|prior_)/.test(key);
-            return (
-              <label key={key}>
-                {label}
-                <input
-                  required
-                  type="number"
-                  min={min}
-                  max={max}
-                  step={step}
-                  disabled={inactive}
-                  className={control + " disabled:opacity-40"}
-                  value={inactive ? "" : values[key]}
-                  onChange={(e) =>
-                    update(
-                      key,
-                      e.target.value === "" ? "" : Number(e.target.value),
-                    )
-                  }
-                />
-              </label>
-            );
-          })}
-          <label>
-            Day (UTC)
-            <select
-              className={control}
-              value={values.day_of_week}
-              onChange={(e) => update("day_of_week", Number(e.target.value))}
-            >
-              {[
-                "Monday",
-                "Tuesday",
-                "Wednesday",
-                "Thursday",
-                "Friday",
-                "Saturday",
-                "Sunday",
-              ].map((day, i) => (
-                <option key={day} value={i}>
-                  {day}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Payment method
-            <select
-              className={control}
-              value={values.payment_method}
-              onChange={(e) => update("payment_method", e.target.value)}
-            >
-              {["upi", "card", "netbanking", "wallet"].map((m) => (
-                <option key={m} value={m}>
-                  {m.toUpperCase()}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Country
-            <select
-              className={control}
-              value={values.country}
-              onChange={(e) => update("country", e.target.value)}
-            >
-              {["IN", "US", "GB", "SG", "AU", "AE"].map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="my-6 flex flex-wrap gap-5 text-sm">
-          {flags.map(([key, label]) => (
-            <label key={key}>
-              <input
-                type="checkbox"
-                className="mr-2 accent-cyan-400"
-                disabled={first}
-                checked={Boolean(values[key])}
-                onChange={(e) => update(key, Number(e.target.checked))}
-              />
-              {label}
+          <div className="examples">
+            {(
+              [
+                ["Routine", routine, CircleCheck],
+                ["Suspicious", suspicious, TriangleAlert],
+              ] as const
+            ).map(([name, preset, Icon]) => (
+              <button
+                type="button"
+                key={name}
+                aria-pressed={values === preset}
+                onClick={() => change(preset)}
+              >
+                <Icon size={16} />
+                {name} example
+              </button>
+            ))}
+          </div>
+          <div className="inputs">
+            {numeric(fields[0])}
+            <label>
+              Payment method
+              <select
+                value={values.payment_method}
+                onChange={(e) => update("payment_method", e.target.value)}
+              >
+                {["upi", "card", "netbanking", "wallet"].map((m) => (
+                  <option key={m} value={m}>
+                    {m.toUpperCase()}
+                  </option>
+                ))}
+              </select>
             </label>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-5">
-          <button className="rounded-xl bg-cyan-300 px-6 py-3 font-semibold text-slate-950 disabled:opacity-60">
+            <label>
+              Country
+              <select
+                value={values.country}
+                onChange={(e) => update("country", e.target.value)}
+              >
+                {["IN", "US", "GB", "SG", "AU", "AE"].map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+
+            {numeric(fields[4])}
+            <label>
+              Day (UTC)
+              <select
+                value={values.day_of_week}
+                onChange={(e) => update("day_of_week", Number(e.target.value))}
+              >
+                {[
+                  "Monday",
+                  "Tuesday",
+                  "Wednesday",
+                  "Thursday",
+                  "Friday",
+                  "Saturday",
+                  "Sunday",
+                ].map((day, i) => (
+                  <option key={day} value={i}>
+                    {day}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {numeric(fields[3])}
+            {numeric(fields[2])}
+            {numeric(fields[1])}
+            {numeric(fields[5])}
+          </div>
+          <details>
+            <summary>
+              <SlidersHorizontal size={17} />
+              Advanced signals
+              <ChevronDown size={18} />
+            </summary>
+            <p>
+              Counts exclude this payment. Set prior transactions to zero for a
+              first payment.
+            </p>
+            <div className="inputs">{fields.slice(6).map(numeric)}</div>
+            <div className="flags">
+              {" "}
+              {flags.map(([key, label]) => (
+                <label key={key}>
+                  <input
+                    type="checkbox"
+                    className="mr-2 accent-indigo-600"
+                    disabled={first}
+                    checked={Boolean(values[key])}
+                    onChange={(e) => update(key, Number(e.target.checked))}
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </details>
+          <button className="primary">
+            <ScanLine size={19} />
             {busy ? "Scoring…" : "Analyze risk"}
+            <ArrowRight size={18} />
           </button>
-          <span className="text-sm text-slate-400">
+        </fieldset>
+      </form>
+      <aside>
+        <div className="snapshot">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 400 160"
+            preserveAspectRatio="none"
+          >
+            {Array.from({ length: 44 }, (_, i) => (
+              <path
+                key={i}
+                d={`M 0 ${150 + i} C 165 ${200 - i * 2}, 190 ${20 + i * 4}, 300 ${85 + i} S 390 ${-40 + i * 4}, 460 10`}
+              />
+            ))}
+          </svg>
+          <span>Transaction amount</span>
+          <strong>
+            {values.amount
+              ? "₹" +
+                Number(values.amount).toLocaleString("en-IN", {
+                  minimumFractionDigits: 2,
+                })
+              : "—"}
+          </strong>
+          <span>
             {first
               ? "First transaction"
               : values.customer_avg_amount_prior > 0 && values.amount > 0
@@ -255,44 +336,57 @@ export default function RiskAnalysis() {
                 : ""}
           </span>
         </div>
-      </fieldset>
-      {error && (
-        <p role="alert" className="mt-4 text-rose-300">
-          {error}
-        </p>
-      )}
-      {result && (
-        <div
-          role="status"
-          className="mt-6 rounded-xl border border-white/10 bg-slate-950 p-5"
-        >
-          <div className="flex flex-wrap justify-between gap-2 text-xl font-semibold">
-            <span
-              className={
-                {
-                  APPROVE: "text-emerald-300",
-                  REVIEW: "text-amber-300",
-                  BLOCK: "text-rose-300",
-                }[result.action]
-              }
-            >
-              {result.action}
-            </span>
-            <span>
-              {(100 * result.fraud_probability).toFixed(2)}% estimated fraud
-              probability
-            </span>
+        <section id="assessment" className="panel" aria-live="polite">
+          <h3>
+            <Activity />
+            Risk assessment
+          </h3>
+          <div className="meter">
+            <svg viewBox="0 0 220 120" aria-hidden="true">
+              {Array.from({ length: 49 }, (_, i) => (
+                <path
+                  key={i}
+                  transform={`rotate(${i * 3.75} 110 110)`}
+                  d="M10 110H25"
+                  stroke={
+                    probability === undefined ||
+                    i >= Math.round(probability * 0.49)
+                      ? "#e2e4f0"
+                      : "#6254ed"
+                  }
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                />
+              ))}
+            </svg>
+            <strong>
+              {probability === undefined ? "—" : probability.toFixed(2) + "%"}
+            </strong>
+            Fraud probability
           </div>
-          <p className="mt-3 text-sm text-slate-300">
-            Risk score {result.risk_score.toFixed(4)} · Decision threshold{" "}
-            {result.threshold_used.toFixed(2)}. {result.reason}
-          </p>
-          <p className="mt-2 text-xs text-slate-400">
-            The policy uses a class-weighted score. The percentage is calibrated
-            on synthetic data. No payment is processed.
-          </p>
-        </div>
-      )}
-    </form>
+          {error ? (
+            <p role="alert">{error}</p>
+          ) : result ? (
+            <>
+              <b className={result.action}>{result.action}</b>
+              <p>{result.reason}</p>
+              <p>
+                Risk score {result.risk_score.toFixed(4)} · Threshold{" "}
+                {result.threshold_used.toFixed(2)}
+              </p>
+              <p>
+                Decisions use the weighted score. Probability is calibrated
+                separately on synthetic data.
+              </p>
+            </>
+          ) : (
+            <>
+              <b>{busy ? "Analyzing…" : "Awaiting analysis"}</b>
+              <p>Run a check to see the model’s recommendation.</p>
+            </>
+          )}
+        </section>
+      </aside>
+    </div>
   );
 }
