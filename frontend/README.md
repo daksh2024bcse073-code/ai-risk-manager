@@ -30,3 +30,17 @@ If you are developing a production application, we recommend enabling type-aware
 ```
 
 See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+
+### Vercel demo
+
+Use `frontend` as the project root. The Vercel build enables browser inference
+with the bundled XGBoost v2 trees. Use synthetic data only. The last 100
+checks stay in memory in the current tab and disappear on reload.
+For a local equivalent, run `VITE_BROWSER_MODEL=true npm run build` followed
+by `npm run preview`. Setting VITE_API_BASE_URL takes precedence and selects
+the API instead. Local development defaults to the original FastAPI service.
+
+After retraining v2, install ml/requirements.txt and run
+`PYTHONPATH=. python scripts/export_browser.py` from the repository root
+with trusted model files. Check the feature preparation and thresholds in
+src/lib/browser.ts against the Python implementation before deploying.

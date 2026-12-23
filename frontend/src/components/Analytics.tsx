@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getAnalytics, type AnalyticsResponse } from "../lib/api";
+import { inBrowser, getAnalytics, type AnalyticsResponse } from "../lib/api";
 
 export default function Analytics() {
   const [data, setData] = useState<AnalyticsResponse>();
@@ -44,7 +44,9 @@ export default function Analytics() {
         </p>
       )}
       <p className="mt-2 text-sm text-slate-600">
-        Last 100 scores on this server. History clears on restart.
+        {inBrowser
+          ? "Last 100 checks in this tab. History clears on reload."
+          : "Last 100 scores on this server. History clears on restart."}
       </p>
       <div className="my-6 grid grid-cols-2 gap-4 md:grid-cols-4">
         {Object.entries({

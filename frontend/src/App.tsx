@@ -5,6 +5,7 @@ import Analytics from "./components/Analytics";
 import Navigation from "./components/Navigation";
 import {
   getHealth,
+  inBrowser,
   getModelInfo,
   type HealthResponse,
   type ModelInfoResponse,
@@ -105,7 +106,9 @@ export default function App() {
             {connected === null
               ? "Connecting…"
               : connected
-                ? "API online"
+                ? inBrowser
+                  ? "Model ready"
+                  : "API online"
                 : "API offline"}
           </div>
         </div>

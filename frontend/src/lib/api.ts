@@ -1,3 +1,6 @@
+export const inBrowser =
+  import.meta.env.VITE_BROWSER_MODEL === "true" &&
+  !import.meta.env.VITE_API_BASE_URL;
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000";
 
@@ -69,6 +72,7 @@ export interface AnalyticsResponse {
 }
 
 export async function getHealth(): Promise<HealthResponse> {
+  if (inBrowser) return { status: "ok", service: "On-device XGBoost" };
   const response = await fetch(`${API_BASE_URL}/health`, {
     signal: AbortSignal.timeout(10000),
   });
@@ -81,6 +85,7 @@ export async function getHealth(): Promise<HealthResponse> {
 }
 
 export async function getModelInfo(): Promise<ModelInfoResponse> {
+  if (inBrowser) return (await import("./browser")).info;
   const response = await fetch(`${API_BASE_URL}/model-info`, {
     signal: AbortSignal.timeout(10000),
   });
@@ -95,6 +100,7 @@ export async function getModelInfo(): Promise<ModelInfoResponse> {
 export async function scoreTransaction(
   transaction: TransactionInput,
 ): Promise<ScoreResponse> {
+  if (inBrowser) return (await import("./browser")).score(transaction);
   const response = await fetch(`${API_BASE_URL}/score`, {
     method: "POST",
     signal: AbortSignal.timeout(15000),
@@ -120,6 +126,7 @@ export async function scoreTransaction(
 }
 
 export async function getAnalytics(): Promise<AnalyticsResponse> {
+  if (inBrowser) return (await import("./browser")).analytics();
   const response = await fetch(`${API_BASE_URL}/analytics`, {
     signal: AbortSignal.timeout(10000),
   });
